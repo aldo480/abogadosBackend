@@ -1,0 +1,63 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          Int      @id @default(autoincrement())
+  name        String
+  email       String   @unique
+  password    String
+  role        Role
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  isVerified  Boolean  @default(false)
+  verifyToken String?  @default("")
+
+  // Relaciones
+  clientAppointments Appointment[] @relation("ClientAppointments") // Citas como cliente
+  lawyerAppointments Appointment[] @relation("LawyerAppointments") // Citas como abogado
+}
+
+model Appointment {
+  id          Int               @id @default(autoincrement())
+  title       String
+  description String?
+  date        DateTime // Fecha y hora de inicio
+  duration    Int               @default(60) // Duración en minutos
+  status      AppointmentStatus @default(PENDING)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @default(now()) @updatedAt
+
+  // Relaciones
+  clientId Int
+  client   User @relation("ClientAppointments", fields: [clientId], references: [id], onDelete: Cascade)
+
+  lawyerId Int
+  lawyer   User @relation("LawyerAppointments", fields: [lawyerId], references: [id], onDelete: Cascade)
+
+  // Restricción única para evitar overlaps
+  @@unique([lawyerId, date])
+  @@index([date])
+  @@index([lawyerId, date])
+}
+
+enum Role {
+  USER
+  ADMIN
+  LAWYER // Nuevo rol para abogados
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
